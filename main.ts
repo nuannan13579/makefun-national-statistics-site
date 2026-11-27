@@ -1,34 +1,61 @@
-// Hand-in program for the Aurelia national statistics site (Node 22,
-// standard library only). The site itself is plain static files under
-// app/ with no build step, and screenshots/ holds renders of it. This
-// program copies both folders from beside this file into the output
-// directory and writes dossier.json with the vendored make.fun library,
-// exactly as the kit's starter does. vendor/makefun-frontend.ts is the
-// kit's copy, unchanged: the scorer rebuilds the dossier with its own
-// copy and compares the two byte for byte.
+// Aurelia statistics site — hand-in program.
 //
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for
-// /output:
+// What this does, in plain terms: it gathers the finished site and drops
+// it where the grader looks. The site lives in app/ (plain HTML, CSS and
+// JavaScript, no build step, nothing fetched from the network) and the
+// screenshots of it live in screenshots/. This program copies both folders
+// next to the dossier that describes them, dossier.json, into the output
+// directory.
+//
+// The dossier is written by buildDossier from vendor/makefun-frontend.ts,
+// which is the kit's own copy and must stay untouched: the scorer rebuilds
+// the dossier with its identical copy and expects the same bytes.
+//
+// Runs on Node 22 with the standard library only — nothing to install.
+// Inside the grader the output directory is /output; anywhere else, set
+// MAKEFUN_OUTPUT_DIR to say where the files should go:
+//
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-frontend.ts';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+// Where this file sits, and where the finished entry should land.
+const repoRoot = path.dirname(fileURLToPath(import.meta.url));
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'app'), join(out, 'app'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+// The scorer's limits, as the kit states them: the dossier text is capped
+// at 160 KiB; at most 4 screenshots, each at most 256 KiB; app/ holds at
+// most 993 files and directories and 16 MiB in all. Only the text cap
+// changes what buildDossier writes — the rest make it refuse an entry the
+// scorer would refuse anyway, so a failure here means the entry is not
+// ready to hand in.
+const DOSSIER_OPTIONS = {
+  text_max_bytes: 163840,
+  screenshots: { max: 4, max_bytes: 262144 },
+  app_max_files: 993,
+  app_max_bytes: 16777216,
+};
 
-// The scorer's own caps: only text_max_bytes shapes the bytes; the rest
-// refuse an entry the scorer would refuse (more than 4 screenshots or one
-// over 256 KiB; more than 993 files and directories in app/ or 16 MiB of
-// app files, counted beside /output's own 1000-entry cap).
-writeFileSync(
-  join(out, 'dossier.json'),
-  buildDossier(out, { text_max_bytes: 163840, screenshots: { max: 4, max_bytes: 262144 }, app_max_files: 993, app_max_bytes: 16777216 }),
-);
+// Copy a folder from the repository into the output directory when it is
+// there, creating the destination first. Screenshots are optional in the
+// sense that an empty folder is still a folder: the directory is always
+// created, the files only copied when they exist.
+function stageFolder(name) {
+  const from = path.join(repoRoot, name);
+  const to = path.join(outDir, name);
+  fs.mkdirSync(to, { recursive: true });
+  if (fs.existsSync(from)) fs.cpSync(from, to, { recursive: true });
+}
+
+function handIn() {
+  fs.mkdirSync(outDir, { recursive: true });
+  stageFolder('app');
+  stageFolder('screenshots');
+  const dossier = buildDossier(outDir, DOSSIER_OPTIONS);
+  fs.writeFileSync(path.join(outDir, 'dossier.json'), dossier);
+}
+
+handIn();

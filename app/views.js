@@ -36,6 +36,31 @@ function yearOptions(selected) {
   return YEARS.map((y) => `<option value="${y}"${y === selected ? ' selected' : ''}>${y}</option>`).join('');
 }
 
+function decadeTable() {
+  const rows = [
+    ['population', 'Population (million people)', (v) => fmt1(v)],
+    ['gdp', 'GDP (A$ billion)', (v) => fmt1(v)],
+    ['unemployment', 'Unemployment rate (%)', (v) => fmt1(v)],
+    ['inflation', 'Inflation (% per year)', (v) => fmt1(v)],
+    ['exports', 'Exports of goods (A$ billion)', (v) => fmt1(v)],
+    ['lifeExpectancy', 'Life expectancy (years)', (v) => fmt1(v)],
+  ];
+  const body = rows
+    .map(([key, label, fmt]) => {
+      const v = SERIES[key].values;
+      const then = v[0];
+      const now = v[v.length - 1];
+      const delta = now - then;
+      const sign = delta >= 0 ? '+' : '−';
+      return `<tr><td>${escape(label)}</td><td class="numeric">${fmt(then)}</td><td class="numeric">${fmt(now)}</td><td class="numeric">${sign}${fmt(Math.abs(delta))}</td></tr>`;
+    })
+    .join('');
+  return `<div class="table-scroll"><table class="data-table">
+    <thead><tr><th scope="col">Indicator</th><th scope="col">2015</th><th scope="col">2025</th><th scope="col">Change</th></tr></thead>
+    <tbody>${body}</tbody>
+  </table></div>`;
+}
+
 export function home() {
   const pop = latestValue('population');
   const gdp = latestValue('gdp');
@@ -62,6 +87,12 @@ export function home() {
       ${kpi('Life expectancy', fmt1(life) + ' years', 'at birth', changeSince('lifeExpectancy', 1), '#/health')}
     </div>
     ${sourceNote('Population Register, national accounts, Labour Force Survey, Consumer Price Index, customs declarations and vital statistics, 2025.')}
+  </section>
+  <section class="panel">
+    <h2>A decade of change · 2015 → 2025</h2>
+    <p>Ten years ago Aurelia had 7.82 million people and produced A$68.4 billion of goods and services. This is where the country stood then, and where it stands now.</p>
+    ${decadeTable()}
+    ${sourceNote('Population Register, national accounts, Labour Force Survey, Consumer Price Index, customs declarations and vital statistics, 2015 and 2025.')}
   </section>
   <section class="two-col">
     <article class="panel">
